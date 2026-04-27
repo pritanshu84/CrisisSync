@@ -1,0 +1,2 @@
+# CrisisSync
+Google hackathon project.
