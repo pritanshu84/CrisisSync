@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrisisSync — Hospitality Emergency Response</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --surface2: #f0efe9;
+  --border: #e2e0d8;
+  --text: #1a1916;
+  --muted: #8a8880;
+  --critical: #d93025;
+  --critical-bg: #fdf2f1;
+  --critical-border: #f5c6c3;
+  --warn: #e37400;
+  --warn-bg: #fef8ee;
+  --warn-border: #fad89a;
+  --ok: #1a7f37;
+  --ok-bg: #edf8f0;
+  --ok-border: #9de0b0;
+  --blue: #1a56db;
+  --blue-bg: #eff4ff;
+  --blue-border: #b4c8fd;
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-lg: 0 4px 16px rgba(0,0,0,0.12);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(26,25,22,0.6);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 9999; backdrop-filter: blur(6px);
+}
+.modal {
+  background: var(--surface); border-radius: 16px;
+  padding: 32px; width: 480px; max-width: 95vw;
+  box-shadow: var(--shadow-lg);
+}
+.modal-logo { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 16px; }
+.modal h2 { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+.modal p { font-size: 14px; color: var(--muted); line-height: 1.6; margin-bottom: 24px; }
+.modal .field { margin-bottom: 14px; }
+.modal label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .06em; font-family: var(--mono); }
+.modal input, .modal select {
+  width: 100%; padding: 10px 13px; border: 1px solid var(--border);
+  border-radius: 8px; font-family: var(--sans); font-size: 14px;
+  background: var(--bg); color: var(--text); outline: none;
+  transition: border-color .2s;
+}
+.modal input:focus, .modal select:focus { border-color: var(--blue); }
+.modal-actions { display: flex; gap: 10px; margin-top: 8px; }
+.btn-primary {
+  flex: 1; padding: 12px; background: var(--text); color: white;
+  border: none; border-radius: 8px; font-family: var(--sans);
+  font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .2s;
+}
+.btn-primary:hover { opacity: .85; }
+.btn-secondary {
+  padding: 12px 18px; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  font-family: var(--sans); font-size: 14px; font-weight: 500;
+  cursor: pointer; white-space: nowrap; transition: background .2s;
+}
+.btn-secondary:hover { background: var(--border); }
+.hint { font-size: 11px; color: var(--muted); margin-top: 10px; text-align: center; font-family: var(--mono); }
+.hint a { color: var(--blue); text-decoration: none; }
+
+/* ── APP SHELL ── */
+#app { display: none; min-height: 100vh; display: none; flex-direction: column; }
+#app.ready { display: flex; }
+.topbar {
+  background: var(--text); color: white; padding: 0 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 52px; position: sticky; top: 0; z-index: 100;
+}
+.topbar-logo { font-family: var(--mono); font-size: 13px; font-weight: 500; letter-spacing: .06em; }
+.topbar-logo em { color: var(--warn); font-style: normal; }
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.live-badge {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: rgba(255,255,255,.5);
+  font-family: var(--mono); letter-spacing: .04em;
+}
+.live-dot { width: 7px; height: 7px; background: #22c55e; border-radius: 50%; animation: livepulse 1.6s infinite; }
+@keyframes livepulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+.venue-name { font-size: 13px; font-weight: 500; color: rgba(255,255,255,.7); }
+
+/* ── ROLE SWITCHER ── */
+.role-bar {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 0; padding: 0 24px;
+}
+.role-tab {
+  padding: 13px 20px; font-size: 13px; font-weight: 500;
+  color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+  transition: all .2s; display: flex; align-items: center; gap: 7px;
+}
+.role-tab.active { color: var(--text); border-color: var(--text); }
+.role-tab:hover:not(.active) { color: var(--text); }
+.role-tab .dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot-guest { background: var(--blue); }
+.dot-staff { background: var(--warn); }
+.dot-command { background: var(--critical); }
+
+/* ── VIEWS ── */
+.view { display: none; flex: 1; }
+.view.active { display: flex; }
+
+/* ════════════════════════════
+   GUEST VIEW
+════════════════════════════ */
+.guest-view {
+  position: relative;
+  flex-direction: column; align-items: center; justify-content: flex-start;
+  padding: 32px 20px; background: var(--bg); min-height: calc(100vh - 88px);
+}
+.guest-header { text-align: center; margin-bottom: 32px; }
+.guest-header h1 { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+.guest-header p { font-size: 14px; color: var(--muted); }
+.room-strip {
+  display: flex; gap: 10px; margin-bottom: 28px; align-items: center;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 12px 16px;
+  width: 100%; max-width: 500px;
+}
+.room-strip label { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.room-strip input {
+  flex: 1; border: none; background: transparent; font-size: 15px;
+  font-weight: 600; font-family: var(--mono); outline: none; color: var(--text);
+}
+
+/* Panic buttons */
+.panic-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr);
+  gap: 14px; width: 100%; max-width: 500px; margin-bottom: 24px;
+}
+.panic-btn {
+  background: var(--surface); border: 1.5px solid var(--border);
+  border-radius: 14px; padding: 22px 16px; cursor: pointer;
+  text-align: center; transition: all .18s; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.panic-btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.panic-btn.selected { border-width: 2px; }
+.panic-btn.sel-fire { border-color: var(--critical); background: var(--critical-bg); }
+.panic-btn.sel-medical { border-color: var(--blue); background: var(--blue-bg); }
+.panic-btn.sel-security { border-color: var(--warn); background: var(--warn-bg); }
+.panic-btn.sel-trapped { border-color: #7c3aed; background: #f5f3ff; }
+.panic-btn.sel-hazmat { border-color: var(--ok); background: var(--ok-bg); }
+.panic-btn.sel-other { border-color: var(--muted); background: var(--surface2); }
+.panic-icon { font-size: 36px; }
+.panic-label { font-size: 14px; font-weight: 700; }
+.panic-sub { font-size: 12px; color: var(--muted); }
+
+.guest-desc-box {
+  width: 100%; max-width: 500px; margin-bottom: 16px;
+}
+.guest-desc-box textarea {
+  width: 100%; padding: 12px 14px; border: 1px solid var(--border);
+  border-radius: var(--radius); font-family: var(--sans); font-size: 14px;
+  background: var(--surface); color: var(--text); resize: vertical;
+  min-height: 80px; outline: none; transition: border-color .2s;
+}
+.guest-desc-box textarea:focus { border-color: var(--blue); }
+
+.sos-btn {
+  width: 100%; max-width: 500px; padding: 18px;
+  background: var(--critical); color: white; border: none;
+  border-radius: 12px; font-family: var(--sans); font-size: 16px;
+  font-weight: 700; letter-spacing: .03em; cursor: pointer;
+  transition: all .2s; box-shadow: 0 4px 20px rgba(217,48,37,.35);
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.sos-btn:hover { background: #c0271d; box-shadow: 0 6px 24px rgba(217,48,37,.45); transform: translateY(-1px); }
+.sos-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+.room-service-btn {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  padding: 12px 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: background .2s, transform .2s, border-color .2s;
+}
+.room-service-btn:hover {
+  background: var(--surface2);
+}
+
+.submitted-card {
+  width: 100%; max-width: 500px; padding: 20px;
+  background: var(--ok-bg); border: 1px solid var(--ok-border);
+  border-radius: 12px; text-align: center; display: none; animation: fadeup .4s;
+}
+.submitted-card.show { display: block; }
+@keyframes fadeup { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+.submitted-card h3 { font-size: 16px; font-weight: 700; color: var(--ok); margin-bottom: 6px; }
+.submitted-card p { font-size: 13px; color: var(--muted); }
+
+/* Processing steps */
+.proc-steps { width: 100%; max-width: 500px; margin-top: 16px; display: none; }
+.proc-steps.show { display: block; }
+.proc-step {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 0; font-size: 13px; color: var(--muted);
+  font-family: var(--mono); border-bottom: 1px solid var(--border);
+}
+.proc-step:last-child { border: none; }
+.proc-step.active { color: var(--blue); }
+.proc-step.done { color: var(--ok); }
+.proc-step.error { color: var(--critical); }
+.step-ico { width: 18px; text-align: center; font-size: 12px; }
+.spinner { display:inline-block;width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite; }
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ════════════════════════════
+   STAFF VIEW
+════════════════════════════ */
+.staff-view { flex-direction: row; height: calc(100vh - 88px); overflow: hidden; }
+
+.staff-sidebar {
+  width: 360px; min-width: 320px; border-right: 1px solid var(--border);
+  background: var(--surface); display: flex; flex-direction: column; overflow: hidden;
+}
+.sidebar-head {
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.sidebar-head h2 { font-size: 15px; font-weight: 700; }
+.incident-count {
+  font-family: var(--mono); font-size: 11px; padding: 3px 9px;
+  background: var(--critical-bg); color: var(--critical);
+  border: 1px solid var(--critical-border); border-radius: 20px;
+}
+.filter-row {
+  display: flex; gap: 0; border-bottom: 1px solid var(--border);
+}
+.filter-btn {
+  flex: 1; padding: 10px; font-size: 12px; font-weight: 600;
+  color: var(--muted); background: none; border: none; cursor: pointer;
+  border-bottom: 2px solid transparent; transition: all .15s;
+  font-family: var(--sans);
+}
+.filter-btn.active { color: var(--text); border-color: var(--text); }
+.incident-list { flex: 1; overflow-y: auto; }
+.incident-list::-webkit-scrollbar { width: 4px; }
+.incident-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.incident-card {
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+  cursor: pointer; transition: background .15s; position: relative;
+  animation: fadeup .35s;
+}
+.incident-card:hover { background: var(--bg); }
+.incident-card.active-card { background: var(--blue-bg); border-left: 3px solid var(--blue); }
+.ic-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+.ic-type { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.ic-badge {
+  font-family: var(--mono); font-size: 10px; padding: 2px 7px;
+  border-radius: 4px; font-weight: 600; text-transform: uppercase;
+}
+.badge-critical { background: var(--critical-bg); color: var(--critical); border: 1px solid var(--critical-border); }
+.badge-high { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+.badge-medium { background: var(--blue-bg); color: var(--blue); border: 1px solid var(--blue-border); }
+.badge-low { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+.ic-room { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.ic-desc { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 6px; }
+.ic-meta { font-size: 11px; color: var(--muted); font-family: var(--mono); display: flex; gap: 10px; }
+.ic-status {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; font-family: var(--mono);
+  padding: 2px 8px; border-radius: 4px; margin-top: 6px;
+}
+.st-new { background: var(--critical-bg); color: var(--critical); }
+.st-acknowledged { background: var(--warn-bg); color: var(--warn); }
+.st-responding { background: var(--blue-bg); color: var(--blue); }
+.st-resolved { background: var(--ok-bg); color: var(--ok); }
+
+/* Detail panel */
+.staff-detail {
+  flex: 1; overflow-y: auto; padding: 24px; background: var(--bg);
+}
+.staff-detail::-webkit-scrollbar { width: 4px; }
+.staff-detail::-webkit-scrollbar-thumb { background: var(--border); }
+.detail-empty {
+  height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; color: var(--muted); text-align: center;
+}
+.detail-empty-icon { font-size: 48px; margin-bottom: 12px; }
+.detail-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.detail-card h3 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 12px; font-family: var(--mono); }
+.detail-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+.detail-key { color: var(--muted); }
+.detail-val { font-weight: 600; }
+.gemini-summary { font-size: 14px; line-height: 1.7; color: var(--text); margin-bottom: 10px; }
+.protocol-list { list-style: none; }
+.protocol-list li {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 9px 0; border-bottom: 1px solid var(--border);
+  font-size: 13px; line-height: 1.5;
+}
+.protocol-list li:last-child { border: none; }
+.proto-num {
+  width: 22px; height: 22px; border-radius: 50%; background: var(--text);
+  color: white; font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  font-family: var(--mono); margin-top: 1px;
+}
+.action-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.action-btn {
+  padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+  cursor: pointer; border: 1.5px solid; transition: all .15s; font-family: var(--sans);
+}
+.action-btn:hover { opacity: .82; transform: translateY(-1px); }
+.btn-resolve { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border); }
+.btn-escalate { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+.btn-112 { background: var(--critical); color: white; border-color: var(--critical); }
+.btn-ack { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-border); }
+.needs-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.needs-tag {
+  padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500;
+  background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+}
+.eta-box {
+  background: var(--warn-bg); border: 1px solid var(--warn-border);
+  border-radius: 8px; padding: 12px 14px; font-size: 13px;
+}
+
+/* 112 brief modal */
+.brief-modal {
+  position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 500; backdrop-filter: blur(4px); display: none;
+}
+.brief-modal.open { display: flex; }
+.brief-box {
+  background: var(--surface); border-radius: 14px; padding: 28px;
+  width: 520px; max-width: 95vw; max-height: 85vh; overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+.brief-box h2 { font-size: 17px; font-weight: 700; margin-bottom: 4px; color: var(--critical); }
+.brief-box p { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+.brief-text {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px; font-size: 13px; line-height: 1.8; font-family: var(--mono);
+  white-space: pre-wrap; margin-bottom: 16px;
+}
+.brief-actions { display: flex; gap: 10px; }
+.copy-btn {
+  padding: 10px 18px; background: var(--text); color: white; border: none;
+  border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.close-btn {
+  padding: 10px 18px; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; font-size: 13px;
+  font-weight: 600; cursor: pointer;
+}
+.pin-modal {
+  position: fixed; inset: 0; background: rgba(26,25,22,0.6);
+  display: none; align-items: center; justify-content: center;
+  z-index: 10000; backdrop-filter: blur(4px);
+}
+.pin-modal.open { display: flex; }
+.pin-box {
+  background: var(--surface); border-radius: 16px; padding: 26px;
+  width: 360px; max-width: 90vw; box-shadow: var(--shadow-lg);
+}
+.pin-box h2 { font-size: 18px; margin-bottom: 8px; }
+.pin-box p { font-size: 13px; color: var(--muted); margin-bottom: 18px; line-height: 1.5; }
+.pin-box input {
+  width: 100%; padding: 12px 14px; border: 1px solid var(--border);
+  border-radius: 10px; font-family: var(--mono); font-size: 15px;
+  background: var(--surface2); color: var(--text); outline: none;
+  margin-bottom: 10px;
+}
+.pin-box input:focus { border-color: var(--blue); }
+.pin-error { font-size: 12px; color: var(--critical); min-height: 18px; margin-bottom: 10px; }
+
+/* ════════════════════════════
+   COMMAND VIEW
+════════════════════════════ */
+.command-view { flex-direction: column; height: calc(100vh - 88px); overflow: hidden; }
+.stats-strip {
+  display: flex; border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.stat-box { flex: 1; padding: 14px 20px; border-right: 1px solid var(--border); text-align: center; }
+.stat-box:last-child { border: none; }
+.stat-n { font-size: 28px; font-weight: 700; font-family: var(--mono); }
+.stat-n.nc { color: var(--critical); }
+.stat-n.nw { color: var(--warn); }
+.stat-n.nb { color: var(--blue); }
+.stat-n.ng { color: var(--ok); }
+.stat-l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-top: 2px; }
+.command-body { display: flex; flex: 1; overflow: hidden; }
+.command-map-area { flex: 1; position: relative; background: var(--surface2); }
+#commandMap { width: 100%; height: 100%; }
+.command-feed {
+  width: 340px; border-left: 1px solid var(--border); background: var(--surface);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.feed-head { padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.feed-items { flex: 1; overflow-y: auto; }
+.feed-items::-webkit-scrollbar { width: 4px; }
+.feed-items::-webkit-scrollbar-thumb { background: var(--border); }
+.feed-entry {
+  padding: 12px 18px; border-bottom: 1px solid var(--border);
+  animation: fadeup .35s; cursor: pointer; transition: background .15s;
+}
+.feed-entry:hover { background: var(--bg); }
+.fe-top { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.fe-type { font-size: 12px; font-weight: 700; }
+.fe-time { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.fe-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.fe-room { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* ── MAP OVERLAY ── */
+.map-overlay {
+  position: absolute; top: 12px; left: 12px; z-index: 10;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 14px; box-shadow: var(--shadow);
+  font-size: 12px;
+}
+.map-legend { display: flex; flex-direction: column; gap: 6px; }
+.legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+/* Utility */
+.empty-state { padding: 40px 20px; text-align: center; color: var(--muted); }
+.empty-state-icon { font-size: 36px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<!-- ── SETUP MODAL ── -->
+<div class="modal-overlay" id="setupModal">
+  <div class="modal">
+    <div class="modal-logo">CrisisSync · Hospitality Emergency OS</div>
+    <h2>Configure your venue</h2>
+    <p>Enter your API keys and venue details to initialize the system. Everything runs in-browser — no server needed.</p>
+    <div class="field">
+      <label>Venue / Hotel Name</label>
+      <input id="venueName" value="Grand Meridian Hotel" />
+    </div>
+    <div class="field">
+      <label>Gemini API Key <span style="color:var(--critical)">*</span></label>
+      <input id="geminiKey" placeholder="AIza..." />
+    </div>
+    <div class="field">
+      <label>Google Maps API Key <span style="color:var(--critical)">*</span></label>
+      <input id="mapsKey" placeholder="AIza..." />
+    </div>
+    <div class="field">
+      <label>Firebase Realtime DB URL <span style="color:var(--muted);font-weight:400">(optional — local if blank)</span></label>
+      <input id="firebaseUrl" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+    </div>
+    <div class="field">
+      <label>Venue Location (lat, lng)</label>
+      <input id="venueLatLng" value="28.6139, 77.2090" placeholder="28.6139, 77.2090" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary" onclick="initApp()">Initialize System →</button>
+      <button class="btn-secondary" onclick="initDemo()">Demo Mode</button>
+    </div>
+    <div class="hint">
+      Gemini: <a href="https://aistudio.google.com/app/apikey" target="_blank">aistudio.google.com</a> &nbsp;|&nbsp;
+      Maps: <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a>
+    </div>
+  </div>
+</div>
+
+<!-- ── APP ── -->
+<div id="app">
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-logo">CRISIS<em>SYNC</em></div>
+    <div class="topbar-right">
+      <div class="venue-name" id="topVenueName">—</div>
+      <div class="live-badge"><div class="live-dot"></div><span id="liveLabel">0 active</span></div>
+    </div>
+  </div>
+  <!-- Role tabs -->
+  <div class="role-bar">
+    <div class="role-tab active" onclick="secureSwitchView('guest')"><div class="dot dot-guest"></div>Guest SOS</div>
+    <div class="role-tab" onclick="secureSwitchView('staff')"><div class="dot dot-staff"></div>Staff Response</div>
+    <div class="role-tab" onclick="secureSwitchView('command')"><div class="dot dot-command"></div>Command Center</div>
+  </div>
+
+  <!-- ── GUEST VIEW ── -->
+  <div class="view active guest-view" id="guestView">
+    <div class="guest-header">
+      <h1>Emergency Assistance</h1>
+      <p>Select your emergency type and we'll dispatch help immediately.</p>
+    </div>
+    <div class="room-strip">
+      <label>Room / Zone:</label>
+      <input id="guestRoom" placeholder="e.g. 412 or Lobby" />
+    </div>
+    <div class="panic-grid">
+      <div class="panic-btn" onclick="selectCrisis('fire','🔥','Fire / Smoke','Flames or smoke detected')" id="pb-fire">
+        <div class="panic-icon">🔥</div>
+        <div class="panic-label">Fire / Smoke</div>
+        <div class="panic-sub">Flames or smoke detected</div>
+      </div>
+      <div class="panic-btn" onclick="selectCrisis('medical','🚑','Medical Emergency','Injury or health crisis')" id="pb-medical">
+        <div class="panic-icon">🚑</div>
+        <div class="panic-label">Medical Emergency</div>
+        <div class="panic-sub">Injury or health crisis</div>
+      </div>
+      <div class="panic-btn" onclick="selectCrisis('security','🚨','Security Threat','Intruder or assault')" id="pb-security">
+        <div class="panic-icon">🚨</div>
+        <div class="panic-label">Security Threat</div>
+        <div class="panic-sub">Intruder or assault</div>
+      </div>
+      <div class="panic-btn" onclick="selectCrisis('trapped','🆘','Trapped / Stuck','Cannot exit room or lift')" id="pb-trapped">
+        <div class="panic-icon">🆘</div>
+        <div class="panic-label">Trapped / Stuck</div>
+        <div class="panic-sub">Cannot exit or lift stuck</div>
+      </div>
+      <div class="panic-btn" onclick="selectCrisis('hazmat','☣️','Hazmat / Gas','Chemical or gas leak')" id="pb-hazmat">
+        <div class="panic-icon">☣️</div>
+        <div class="panic-label">Hazmat / Gas</div>
+        <div class="panic-sub">Chemical or gas smell</div>
+      </div>
+      <div class="panic-btn" onclick="selectCrisis('other','⚠️','Other Emergency','Describe below')" id="pb-other">
+        <div class="panic-icon">⚠️</div>
+        <div class="panic-label">Other Emergency</div>
+        <div class="panic-sub">Describe below</div>
+      </div>
+    </div>
+    <div class="guest-desc-box">
+      <textarea id="guestDesc" placeholder="Optional: Describe what's happening, number of people involved, any injuries..."></textarea>
+    </div>
+    <button class="sos-btn" id="sosBtn" onclick="submitSOS()">
+      <span id="sosBtnText">🆘 SEND EMERGENCY ALERT</span>
+    </button>
+    <div class="proc-steps" id="procSteps">
+      <div class="proc-step" id="ps1"><span class="step-ico">○</span> Broadcasting alert to all staff...</div>
+      <div class="proc-step" id="ps2"><span class="step-ico">○</span> Gemini assessing priority and protocol...</div>
+      <div class="proc-step" id="ps3"><span class="step-ico">○</span> Notifying first responders...</div>
+    </div>
+    <div class="submitted-card" id="submittedCard">
+      <h3>✓ Alert Received — Help is on the way</h3>
+      <p>Staff have been notified and are on route to your location. Stay calm and stay in place unless you smell smoke or see fire.</p>
+      <div style="margin-top:12px;font-family:var(--mono);font-size:12px;color:var(--ok)" id="submittedRef">—</div>
+    </div>
+    <button id="roomServiceBtn" class="room-service-btn">🛎️ Room Service</button>
+  </div>
+
+  <!-- ── STAFF VIEW ── -->
+  <div class="view staff-view" id="staffView">
+    <div class="staff-sidebar">
+      <div class="sidebar-head">
+        <h2>Active Incidents</h2>
+        <span class="incident-count" id="incidentBadge">0 open</span>
+      </div>
+      <div class="filter-row">
+        <button class="filter-btn active" onclick="filterIncidents('all', this)">All</button>
+        <button class="filter-btn" onclick="filterIncidents('new', this)">New</button>
+        <button class="filter-btn" onclick="filterIncidents('responding', this)">Responding</button>
+        <button class="filter-btn" onclick="filterIncidents('resolved', this)">Resolved</button>
+      </div>
+      <div class="incident-list" id="incidentList">
+        <div class="empty-state"><div class="empty-state-icon">📡</div><div>No incidents yet</div></div>
+      </div>
+    </div>
+    <div class="staff-detail" id="staffDetail">
+      <div class="detail-empty">
+        <div class="detail-empty-icon">🛎️</div>
+        <div style="font-size:16px;font-weight:600;margin-bottom:6px">Select an incident</div>
+        <div style="font-size:13px;color:var(--muted)">Click any alert in the sidebar to view details, Gemini triage analysis, and response protocol.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── COMMAND VIEW ── -->
+  <div class="view command-view" id="commandView">
+    <div class="stats-strip">
+      <div class="stat-box"><div class="stat-n nc" id="scCritical">0</div><div class="stat-l">Critical</div></div>
+      <div class="stat-box"><div class="stat-n nw" id="scHigh">0</div><div class="stat-l">High</div></div>
+      <div class="stat-box"><div class="stat-n nb" id="scMedium">0</div><div class="stat-l">Medium</div></div>
+      <div class="stat-box"><div class="stat-n ng" id="scResolved">0</div><div class="stat-l">Resolved</div></div>
+      <div class="stat-box"><div class="stat-n" id="scTotal">0</div><div class="stat-l">Total Today</div></div>
+    </div>
+    <div class="command-body">
+      <div class="command-map-area">
+        <div id="commandMap"></div>
+        <div class="map-overlay">
+          <div class="map-legend">
+            <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;font-family:var(--mono);letter-spacing:.06em">INCIDENT PINS</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--critical)"></div>Critical</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--warn)"></div>High</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Medium</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--ok)"></div>Resolved</div>
+            <div style="font-size:11px;font-weight:700;color:var(--muted);margin-top:8px;font-family:var(--mono);letter-spacing:.06em">HEATMAP</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:2px">Crowd density clusters</div>
+          </div>
+        </div>
+      </div>
+      <div class="command-feed">
+        <div class="feed-head"><div class="live-dot"></div> Live Feed</div>
+        <div class="feed-items" id="cmdFeedList">
+          <div class="empty-state"><div class="empty-state-icon">📡</div><div>Awaiting incidents...</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 112 Brief Modal -->
+<div class="brief-modal" id="briefModal">
+  <div class="brief-box">
+    <h2>🚨 Emergency Services Brief</h2>
+    <p>Read this to 112 or send via radio. Auto-generated by Gemini from incident data.</p>
+    <div class="brief-text" id="briefText">—</div>
+    <div class="brief-actions">
+      <button class="copy-btn" onclick="copyBrief()">📋 Copy Brief</button>
+      <button class="close-btn" onclick="document.getElementById('briefModal').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin PIN Modal -->
+<div class="pin-modal" id="pinModal">
+  <div class="pin-box">
+    <h2>Admin Access</h2>
+    <p>Enter the staff PIN to access admin controls.</p>
+    <input id="pinCodeInput" type="password" placeholder="Enter 4-digit PIN" maxlength="4" />
+    <div class="pin-error" id="pinError"></div>
+    <div class="brief-actions">
+      <button class="copy-btn" onclick="submitPin()">Unlock</button>
+      <button class="close-btn" onclick="closePinModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let CONFIG = { geminiKey:'', mapsKey:'', firebaseUrl:'', venueName:'', venueLat:0, venueLng:0 };
+let incidents = [];
+let selectedCrisis = null;
+let activeIncidentId = null;
+let currentFilter = 'all';
+let commandMap, infoWin;
+let mapMarkers = {};
+let heatmap;
+
+const CRISIS_MAP = {
+  fire:     { label:'Fire / Smoke',        emoji:'🔥', color:'#d93025', priority:'critical' },
+  medical:  { label:'Medical Emergency',   emoji:'🚑', color:'#1a56db', priority:'critical' },
+  security: { label:'Security Threat',     emoji:'🚨', color:'#e37400', priority:'high'     },
+  trapped:  { label:'Trapped / Stuck',     emoji:'🆘', color:'#7c3aed', priority:'high'     },
+  hazmat:   { label:'Hazmat / Gas',        emoji:'☣️', color:'#1a7f37', priority:'high'     },
+  other:    { label:'Emergency',           emoji:'⚠️', color:'#8a8880', priority:'medium'   },
+};
+
+const PRIORITY_COLORS = { critical:'#d93025', high:'#e37400', medium:'#1a56db', low:'#1a7f37' };
+
+// ═══════════════════════════════════════
+// SETUP
+// ═══════════════════════════════════════
+function initApp() {
+  const gk = document.getElementById('geminiKey').value.trim();
+  const mk = document.getElementById('mapsKey').value.trim();
+  if (!gk || !mk) { alert('Gemini and Maps API keys are required.'); return; }
+  const ll = document.getElementById('venueLatLng').value.split(',');
+  CONFIG = {
+    geminiKey: gk, mapsKey: mk,
+    firebaseUrl: document.getElementById('firebaseUrl').value.trim().replace(/\/$/,''),
+    venueName: document.getElementById('venueName').value || 'Venue',
+    venueLat: parseFloat(ll[0]) || 28.6139,
+    venueLng: parseFloat(ll[1]) || 77.2090,
+  };
+  launch();
+}
+
+function initDemo() {
+  CONFIG = { geminiKey:'DEMO', mapsKey:'', firebaseUrl:'',
+    venueName: document.getElementById('venueName').value || 'Grand Meridian Hotel',
+    venueLat: 28.6139, venueLng: 77.2090 };
+  // Seed demo incidents
+  const demos = [
+    { type:'fire', room:'Floor 7 — Stairwell B', desc:'Smoke detected near stairwell, fire alarm triggered.', ts: Date.now()-480000, status:'responding' },
+    { type:'medical', room:'Room 412', desc:'Guest unresponsive, suspected cardiac event. Wife called front desk.', ts: Date.now()-240000, status:'new' },
+    { type:'security', room:'Lobby', desc:'Aggressive individual threatening staff at reception desk.', ts: Date.now()-60000, status:'new' },
+  ];
+  demos.forEach(d => {
+    const inc = buildIncident(d.type, d.room, d.desc);
+    inc.ts = d.ts;
+    inc.status = d.status;
+    inc.priority = CRISIS_MAP[d.type].priority;
+    inc.gemini = getDemoGemini(d.type);
+    incidents.push(inc);
+  });
+  launch();
+  document.getElementById('guestRoom').value = '401';
+}
+
+function getDemoGemini(type) {
+  const g = {
+    fire: { priority:'critical', summary:'Fire or smoke detected on hotel premises. Immediate evacuation of affected floor required.', protocol:['Activate fire alarm system and PA announcement','Evacuate Floors 6–8 via stairwells (not lifts)','Dispatch Security to contain and prevent re-entry','Call 112 immediately — provide floor and wing','Account for all guests via front desk registry'], needs:['Fire extinguishers','Evacuation wardens','Guest registry'], brief:'URGENT: Fire/smoke reported at Grand Meridian Hotel, Floor 7 Stairwell B. Alarm activated. Evacuating floors 6–8. Multiple guests on-site. Please respond immediately.' },
+    medical: { priority:'critical', summary:'Guest is unresponsive in Room 412. Suspected cardiac event. AED and paramedics required urgently.', protocol:['Send trained staff with AED to Room 412 immediately','Do not move the guest — maintain airway','Call 112 — request cardiac response team','Clear corridor from lift to room 412','Send manager to support family member'], needs:['AED unit','First aid trained staff','Clear corridor'], brief:'MEDICAL EMERGENCY: Unresponsive adult male, suspected cardiac arrest, Room 412, Grand Meridian Hotel. AED on-site. Please dispatch cardiac response team urgently.' },
+    security: { priority:'high', summary:'Aggressive individual at lobby reception. Non-violent so far but situation escalating.', protocol:['Two security personnel to lobby — do not confront alone','Move other guests away from reception area','Attempt verbal de-escalation; do not use force','Manager to call police if situation escalates','Secure access to back-of-house areas'], needs:['2x Security','Police on standby','Witness statements'], brief:'SECURITY INCIDENT: Aggressive individual at Grand Meridian Hotel lobby. Non-violent, situation escalating. Staff on-site. Police presence requested as precaution.' },
+  };
+  return g[type] || g.fire;
+}
+
+function buildIncident(type, room, desc) {
+  return {
+    id: Date.now().toString() + Math.random().toString(36).slice(2,6),
+    type, room, desc, status: 'new',
+    priority: CRISIS_MAP[type]?.priority || 'medium',
+    ts: Date.now(), gemini: null,
+    lat: CONFIG.venueLat + (Math.random()-.5)*.002,
+    lng: CONFIG.venueLng + (Math.random()-.5)*.002,
+  };
+}
+
+function checkTriangulation(inc) {
+  const nearby = incidents.filter(i => 
+    i.type === inc.type && 
+    getDistance(i.lat, i.lng, inc.lat, inc.lng) < 100 // meters
+  );
+  if (nearby.length >= 2) { // plus this one makes 3
+    inc.priority = 'critical';
+    inc.triangulated = true;
+  }
+}
+
+function getDistance(lat1, lng1, lat2, lng2) {
+  const R = 6371; // km
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLng/2) * Math.sin(dLng/2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return R * c * 1000; // meters
+}
+
+function launch() {
+  document.getElementById('setupModal').style.display = 'none';
+  document.getElementById('app').classList.add('ready');
+  document.getElementById('topVenueName').textContent = CONFIG.venueName;
+  if (CONFIG.mapsKey) loadMaps(); else renderMapFallback();
+  startPoll();
+  refresh();
+  initSilentMode();
+}
+
+// ═══════════════════════════════════════
+// SILENT DISTRESS
+// ═══════════════════════════════════════
+function initSilentMode() {
+  // Decoy button
+  document.getElementById('roomServiceBtn').addEventListener('click', () => {
+    submitSilentSOS('security', 'Room Service Decoy', 'Silent distress via room service button.');
+  });
+
+  // 5-tap detection
+  let tapCount = 0;
+  let lastTap = 0;
+  const guestView = document.getElementById('guestView');
+  guestView.addEventListener('touchstart', (e) => {
+    const now = Date.now();
+    if (now - lastTap < 500) {
+      tapCount++;
+      if (tapCount >= 5) {
+        tapCount = 0;
+        submitSilentSOS('security', '5-Tap Silent Alert', 'Silent distress activated by 5 rapid taps.');
+      }
+    } else {
+      tapCount = 1;
+    }
+    lastTap = now;
+  });
+}
+
+async function submitSilentSOS(type, room, desc) {
+  const inc = buildIncident(type, room, desc);
+  inc.silent = true;
+  checkTriangulation(inc);
+  await saveIncident(inc);
+  try {
+    inc.gemini = await geminiTriage(inc);
+    inc.priority = inc.gemini.priority;
+    await saveIncident(inc);
+  } catch(e) {
+    inc.gemini = getDemoGemini(type);
+  }
+  incidents.push(inc);
+  refresh();
+  renderMapMarkers();
+}
+
+// ═══════════════════════════════════════
+// MAPS
+// ═══════════════════════════════════════
+function loadMaps() {
+  const s = document.createElement('script');
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${CONFIG.mapsKey}&libraries=visualization&callback=mapsReady`;
+  s.async = true; document.head.appendChild(s);
+}
+
+window.mapsReady = function() {
+  const style = [
+    {elementType:'geometry',stylers:[{color:'#f5f4f0'}]},
+    {elementType:'labels.text.fill',stylers:[{color:'#8a8880'}]},
+    {elementType:'labels.text.stroke',stylers:[{color:'#f5f4f0'}]},
+    {featureType:'road',elementType:'geometry',stylers:[{color:'#ffffff'}]},
+    {featureType:'road',elementType:'geometry.stroke',stylers:[{color:'#e2e0d8'}]},
+    {featureType:'water',elementType:'geometry',stylers:[{color:'#cde8f4'}]},
+    {featureType:'poi',stylers:[{visibility:'off'}]},
+    {featureType:'transit',stylers:[{visibility:'off'}]},
+  ];
+  commandMap = new google.maps.Map(document.getElementById('commandMap'), {
+    zoom: 17,
+    center: { lat: CONFIG.venueLat, lng: CONFIG.venueLng },
+    styles: style,
+    disableDefaultUI: false, zoomControl: true,
+    mapTypeControl: false, streetViewControl: false, fullscreenControl: false,
+  });
+  infoWin = new google.maps.InfoWindow();
+
+  // Venue marker
+  new google.maps.Marker({
+    position: { lat: CONFIG.venueLat, lng: CONFIG.venueLng },
+    map: commandMap,
+    icon: { path: google.maps.SymbolPath.CIRCLE, fillColor:'#1a1916', fillOpacity:1, strokeColor:'white', strokeWeight:3, scale:10 },
+    title: CONFIG.venueName, zIndex:20,
+  });
+
+  // Heatmap
+  heatmap = new google.maps.visualization.HeatmapLayer({
+    data: [],
+    map: commandMap,
+    radius: 20,
+    opacity: 0.6,
+  });
+
+  renderMapMarkers();
+  updateHeatmap();
+};
+
+function renderMapFallback() {
+  document.getElementById('commandMap').innerHTML = `
+    <div style="height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--muted)">
+      <div style="font-size:36px">🗺️</div>
+      <div style="font-size:14px;font-weight:600">Map requires Google Maps API key</div>
+      <div style="font-size:12px">Running in demo mode without map</div>
+    </div>`;
+}
+
+function renderMapMarkers() {
+  if (!commandMap) return;
+  incidents.forEach(inc => {
+    if (mapMarkers[inc.id]) return;
+    const color = PRIORITY_COLORS[inc.priority] || '#8a8880';
+    const marker = new google.maps.Marker({
+      position: { lat: inc.lat, lng: inc.lng }, map: commandMap,
+      icon: { path: google.maps.SymbolPath.CIRCLE, fillColor: color, fillOpacity: 1, strokeColor: 'white', strokeWeight: 2, scale: 10 },
+      title: `${CRISIS_MAP[inc.type]?.emoji} ${inc.room}`, zIndex: 10,
+    });
+    const content = `<div style="font-family:'DM Sans',sans-serif;padding:8px;min-width:180px">
+      <div style="font-size:12px;font-weight:700;color:${color};margin-bottom:3px">${CRISIS_MAP[inc.type]?.label || inc.type} — ${inc.priority.toUpperCase()}</div>
+      <div style="font-size:13px;font-weight:600;margin-bottom:4px">${inc.room}</div>
+      <div style="font-size:12px;color:#8a8880">${inc.desc.slice(0,100)}...</div>
+      <div style="font-size:11px;color:#8a8880;margin-top:6px;font-family:'DM Mono',monospace">${new Date(inc.ts).toLocaleTimeString()}</div>
+    </div>`;
+    marker.addListener('click', () => { infoWin.setContent(content); infoWin.open(commandMap, marker); });
+    mapMarkers[inc.id] = marker;
+  });
+  updateHeatmap();
+}
+
+function updateHeatmap() {
+  if (!heatmap) return;
+  const data = incidents.map(inc => ({
+    location: new google.maps.LatLng(inc.lat, inc.lng),
+    weight: inc.priority === 'critical' ? 10 : inc.priority === 'high' ? 5 : inc.priority === 'medium' ? 3 : 1
+  }));
+  heatmap.setData(data);
+}
+
+// ═══════════════════════════════════════
+// VIEWS
+// ═══════════════════════════════════════
+const ADMIN_PIN = '1234';
+let adminUnlocked = false;
+let pendingView = null;
+
+function secureSwitchView(v) {
+  if (v === 'guest') {
+    switchView(v);
+    return;
+  }
+  if (adminUnlocked) {
+    switchView(v);
+    return;
+  }
+  pendingView = v;
+  openPinModal();
+}
+
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.role-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById(v+'View').classList.add('active');
+  document.querySelectorAll('.role-tab')[['guest','staff','command'].indexOf(v)].classList.add('active');
+  if (v === 'command' && commandMap) {
+    setTimeout(() => google.maps.event.trigger(commandMap, 'resize'), 100);
+  }
+}
+
+function openPinModal() {
+  document.getElementById('pinModal').classList.add('open');
+  document.getElementById('pinCodeInput').value = '';
+  document.getElementById('pinError').textContent = '';
+  document.getElementById('pinCodeInput').focus();
+}
+
+function closePinModal() {
+  document.getElementById('pinModal').classList.remove('open');
+  pendingView = null;
+}
+
+function submitPin() {
+  const pin = document.getElementById('pinCodeInput').value.trim();
+  if (pin === ADMIN_PIN) {
+    adminUnlocked = true;
+    closePinModal();
+    switchView(pendingView || 'staff');
+  } else {
+    document.getElementById('pinError').textContent = 'Incorrect PIN. Please try again.';
+  }
+}
+
+// ═══════════════════════════════════════
+// GUEST — SELECT + SUBMIT
+// ═══════════════════════════════════════
+function selectCrisis(type, emoji, label, sub) {
+  selectedCrisis = type;
+  document.querySelectorAll('.panic-btn').forEach(b => {
+    b.classList.remove('selected','sel-fire','sel-medical','sel-security','sel-trapped','sel-hazmat','sel-other');
+  });
+  document.getElementById('pb-'+type).classList.add('selected', 'sel-'+type);
+}
+
+async function submitSOS() {
+  const room = document.getElementById('guestRoom').value.trim();
+  const desc = document.getElementById('guestDesc').value.trim();
+  if (!selectedCrisis) { alert('Please select an emergency type.'); return; }
+  if (!room) { alert('Please enter your room or location.'); return; }
+
+  const btn = document.getElementById('sosBtn');
+  btn.disabled = true;
+  document.getElementById('sosBtnText').innerHTML = '<span class="spinner"></span> Sending alert...';
+  showSteps(true);
+
+  const inc = buildIncident(selectedCrisis, room, desc || CRISIS_MAP[selectedCrisis].label + ' reported.');
+  checkTriangulation(inc);
+  setPS('ps1','active','Broadcasting to all staff...');
+  await saveIncident(inc);
+  setPS('ps1','done','Staff alerted across all departments.');
+
+  setPS('ps2','active','Gemini assessing priority and protocol...');
+  try {
+    inc.gemini = await geminiTriage(inc);
+    inc.priority = inc.gemini.priority;
+    await saveIncident(inc);
+    setPS('ps2','done','Triage complete — protocol generated.');
+  } catch(e) {
+    inc.gemini = getDemoGemini(selectedCrisis);
+    setPS('ps2','done','Protocol loaded (offline).');
+  }
+
+  incidents.push(inc);
+  refresh();
+  renderMapMarkers();
+  setPS('ps3','done','First responders notified. Help en route.');
+
+  document.getElementById('submittedRef').textContent = `Reference: #${inc.id.slice(-6).toUpperCase()} · ${new Date().toLocaleTimeString()}`;
+  document.getElementById('submittedCard').classList.add('show');
+  document.getElementById('sosBtnText').textContent = '🆘 SEND EMERGENCY ALERT';
+  btn.disabled = false;
+  // Reset
+  selectedCrisis = null;
+  document.querySelectorAll('.panic-btn').forEach(b => b.classList.remove('selected','sel-fire','sel-medical','sel-security','sel-trapped','sel-hazmat','sel-other'));
+  document.getElementById('guestDesc').value = '';
+  document.getElementById('guestRoom').value = '';
+}
+
+function showSteps(show) {
+  document.getElementById('procSteps').classList.toggle('show', show);
+}
+
+function setPS(id, state, text) {
+  const el = document.getElementById(id);
+  el.className = 'proc-step ' + state;
+  const icons = { active:'<span class="spinner"></span>', done:'✓', error:'✗', '':'○' };
+  el.innerHTML = `<span class="step-ico">${icons[state]||'○'}</span> ${text}`;
+}
+
+// ═══════════════════════════════════════
+// GEMINI TRIAGE
+// ═══════════════════════════════════════
+async function geminiTriage(inc) {
+  if (CONFIG.geminiKey === 'DEMO') return getDemoGemini(inc.type);
+  const ctype = CRISIS_MAP[inc.type]?.label || inc.type;
+  const prompt = `You are an emergency response AI for a hospitality venue. Analyze this incident and return ONLY a JSON object.
+
+Incident:
+- Type: ${ctype}
+- Location: ${inc.room} at ${CONFIG.venueName}
+- Description: ${inc.desc}
+
+Return ONLY this JSON (no markdown):
+{
+  "priority": "critical" | "high" | "medium" | "low",
+  "summary": "2-sentence coordinator summary",
+  "protocol": ["step 1", "step 2", "step 3", "step 4", "step 5"],
+  "needs": ["resource 1", "resource 2", "resource 3"],
+  "brief": "Full 112 handoff brief — include venue name, location, incident type, status, and request"
+}`;
+
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${CONFIG.geminiKey}`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ contents:[{parts:[{text:prompt}]}], generationConfig:{temperature:0.1} })
+  });
+  if (!res.ok) throw new Error('Gemini error '+res.status);
+  const data = await res.json();
+  const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+  return JSON.parse(text.replace(/```json|```/g,'').trim());
+}
+
+// ═══════════════════════════════════════
+// FIREBASE / LOCAL
+// ═══════════════════════════════════════
+async function saveIncident(inc) {
+  if (CONFIG.firebaseUrl) {
+    try {
+      await fetch(`${CONFIG.firebaseUrl}/incidents/${inc.id}.json`, {
+        method:'PUT', body: JSON.stringify(inc)
+      });
+    } catch(e) { console.warn('Firebase:', e); }
+  }
+  const i = incidents.findIndex(x=>x.id===inc.id);
+  if (i>=0) incidents[i]=inc; else incidents.push(inc);
+}
+
+async function loadIncidents() {
+  if (!CONFIG.firebaseUrl) return;
+  try {
+    const res = await fetch(`${CONFIG.firebaseUrl}/incidents.json`);
+    const data = await res.json();
+    if (data) { incidents = Object.values(data); refresh(); renderMapMarkers(); }
+  } catch(e) {}
+}
+
+function startPoll() { loadIncidents(); setInterval(loadIncidents, 7000); }
+
+// ═══════════════════════════════════════
+// REFRESH ALL UI
+// ═══════════════════════════════════════
+function refresh() {
+  updateStats();
+  renderIncidentList();
+  renderFeed();
+  updateHeatmap();
+  document.getElementById('liveLabel').textContent = `${incidents.filter(i=>i.status!=='resolved').length} active`;
+}
+
+function updateStats() {
+  const open = incidents.filter(i=>i.status!=='resolved');
+  document.getElementById('incidentBadge').textContent = `${open.length} open`;
+  document.getElementById('scCritical').textContent = incidents.filter(i=>i.priority==='critical'&&i.status!=='resolved').length;
+  document.getElementById('scHigh').textContent = incidents.filter(i=>i.priority==='high'&&i.status!=='resolved').length;
+  document.getElementById('scMedium').textContent = incidents.filter(i=>i.priority==='medium'&&i.status!=='resolved').length;
+  document.getElementById('scResolved').textContent = incidents.filter(i=>i.status==='resolved').length;
+  document.getElementById('scTotal').textContent = incidents.length;
+}
+
+// ═══════════════════════════════════════
+// STAFF INCIDENT LIST
+// ═══════════════════════════════════════
+function filterIncidents(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderIncidentList();
+}
+
+function renderIncidentList() {
+  const list = document.getElementById('incidentList');
+  let filtered = [...incidents].sort((a,b)=>b.ts-a.ts);
+  if (currentFilter !== 'all') filtered = filtered.filter(i=>i.status===currentFilter);
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📡</div><div>No incidents</div></div>';
+    return;
+  }
+  const priorityOrder = {critical:0,high:1,medium:2,low:3};
+  filtered.sort((a,b)=>{ if(a.status==='resolved'&&b.status!=='resolved') return 1; if(b.status==='resolved'&&a.status!=='resolved') return -1; return (priorityOrder[a.priority]||3)-(priorityOrder[b.priority]||3); });
+  list.innerHTML = filtered.map(inc=>{
+    const c = CRISIS_MAP[inc.type] || {};
+    const isActive = inc.id === activeIncidentId;
+    const silentIcon = inc.silent ? '🤫' : '';
+    const triangIcon = inc.triangulated ? '📍' : '';
+    return `<div class="incident-card${isActive?' active-card':''}" onclick="openIncident('${inc.id}')">
+      <div class="ic-top">
+        <div class="ic-type">${silentIcon}${triangIcon}${c.emoji||'⚠️'} ${c.label||inc.type}</div>
+        <span class="ic-badge badge-${inc.priority}">${inc.priority}</span>
+      </div>
+      <div class="ic-room">${inc.room}</div>
+      <div class="ic-desc">${inc.desc.slice(0,90)}${inc.desc.length>90?'...':''}</div>
+      <div class="ic-meta">
+        <span>${new Date(inc.ts).toLocaleTimeString()}</span>
+      </div>
+      <div class="ic-status st-${inc.status}">● ${inc.status.charAt(0).toUpperCase()+inc.status.slice(1)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════
+// STAFF DETAIL
+// ═══════════════════════════════════════
+function openIncident(id) {
+  activeIncidentId = id;
+  renderIncidentList();
+  const inc = incidents.find(x=>x.id===id);
+  if (!inc) return;
+  const detail = document.getElementById('staffDetail');
+  const c = CRISIS_MAP[inc.type] || {};
+  const color = PRIORITY_COLORS[inc.priority] || '#8a8880';
+  const g = inc.gemini;
+
+  detail.innerHTML = `
+    <div class="detail-card">
+      <h3>Incident Details</h3>
+      <div class="detail-row"><span class="detail-key">Type</span><span class="detail-val">${c.emoji||''} ${c.label||inc.type}</span></div>
+      <div class="detail-row"><span class="detail-key">Location</span><span class="detail-val">${inc.room}</span></div>
+      <div class="detail-row"><span class="detail-key">Priority</span><span class="detail-val" style="color:${color}">${inc.priority.toUpperCase()}</span></div>
+      <div class="detail-row"><span class="detail-key">Status</span><span class="detail-val">${inc.status}</span></div>
+      <div class="detail-row"><span class="detail-key">Reported</span><span class="detail-val">${new Date(inc.ts).toLocaleTimeString()}</span></div>
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:13px;color:var(--muted);line-height:1.6">${inc.desc}</div>
+      ${inc.silent ? '<div style="margin-top:8px;font-size:12px;color:var(--warn);font-family:var(--mono)">🤫 Silent distress signal — no guest notification</div>' : ''}
+      ${inc.triangulated ? '<div style="margin-top:8px;font-size:12px;color:var(--critical);font-family:var(--mono)">📍 Triangulated — escalated to critical from crowd reporting</div>' : ''}
+    </div>
+
+    ${g ? `
+    <div class="detail-card">
+      <h3>Gemini Assessment</h3>
+      <div class="gemini-summary">${g.summary}</div>
+      ${g.needs?.length ? `<div class="needs-tags">${g.needs.map(n=>`<span class="needs-tag">${n}</span>`).join('')}</div>` : ''}
+    </div>
+
+    <div class="detail-card">
+      <h3>Response Protocol</h3>
+      <ul class="protocol-list">
+        ${(g.protocol||[]).map((p,i)=>`<li><div class="proto-num">${i+1}</div><span>${p}</span></li>`).join('')}
+      </ul>
+    </div>
+    ` : `<div class="detail-card"><h3>Gemini Assessment</h3><div style="color:var(--muted);font-size:13px">Analysis pending... (requires Gemini API key)</div></div>`}
+
+    <div class="detail-card">
+      <h3>Actions</h3>
+      <div class="action-row">
+        ${inc.status==='new'?`<button class="action-btn btn-ack" onclick="updateStatus('${inc.id}','acknowledged')">✓ Acknowledge</button>`:''}
+        ${inc.status==='acknowledged'?`<button class="action-btn btn-ack" onclick="updateStatus('${inc.id}','responding')">🚶 Mark Responding</button>`:''}
+        ${inc.status!=='resolved'?`<button class="action-btn btn-resolve" onclick="updateStatus('${inc.id}','resolved')">✓ Resolve</button>`:''}
+        ${g?.brief?`<button class="action-btn btn-112" onclick="open112Brief('${inc.id}')">🚨 Generate 112 Brief</button>`:''}
+      </div>
+    </div>`;
+}
+
+function updateStatus(id, status) {
+  const inc = incidents.find(x=>x.id===id);
+  if (!inc) return;
+  inc.status = status;
+  saveIncident(inc);
+  refresh();
+  openIncident(id);
+}
+
+function open112Brief(id) {
+  const inc = incidents.find(x=>x.id===id);
+  if (!inc?.gemini?.brief) return;
+  document.getElementById('briefText').textContent = inc.gemini.brief;
+  document.getElementById('briefModal').classList.add('open');
+}
+
+function copyBrief() {
+  navigator.clipboard.writeText(document.getElementById('briefText').textContent)
+    .then(()=>alert('Brief copied to clipboard.'));
+}
+
+// ═══════════════════════════════════════
+// COMMAND FEED
+// ═══════════════════════════════════════
+function renderFeed() {
+  const feed = document.getElementById('cmdFeedList');
+  if (!incidents.length) {
+    feed.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📡</div><div>Awaiting incidents...</div></div>';
+    return;
+  }
+  const sorted = [...incidents].sort((a,b)=>b.ts-a.ts);
+  feed.innerHTML = sorted.map(inc=>{
+    const c = CRISIS_MAP[inc.type]||{};
+    const color = PRIORITY_COLORS[inc.priority]||'#8a8880';
+    return `<div class="feed-entry" onclick="switchView('staff');setTimeout(()=>openIncident('${inc.id}'),100)">
+      <div class="fe-top">
+        <div class="fe-type" style="color:${color}">${c.emoji||''} ${c.label||inc.type}</div>
+        <div class="fe-time">${new Date(inc.ts).toLocaleTimeString()}</div>
+      </div>
+      <div class="fe-desc">${inc.desc.slice(0,80)}...</div>
+      <div class="fe-room">📍 ${inc.room} · ${inc.status}</div>
+    </div>`;
+  }).join('');
+}
+</script>
+</body>
+</html>
